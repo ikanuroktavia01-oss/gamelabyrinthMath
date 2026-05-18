@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Labirin Matematika Preschool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #a7f3d0; /* Warna hijau taman yang cerah */
+            overflow: hidden; /* Mencegah scrolling */
+            touch-action: manipulation; /* Optimasi sentuhan mobile */
+        }
+        h1, h2, .math-font {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .door-btn {
+            transition: transform 0.2s, filter 0.2s;
+        }
+        .door-btn:active {
+            transform: scale(0.95);
+        }
+        
+        @keyframes walk {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(10deg); }
+            100% { transform: translateY(0px) rotate(-10deg); }
+        }
+        .animate-walk {
+            animation: walk 0.5s infinite;
+        }
+
+        @keyframes fallDitch {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(150px) scale(0.2) rotate(180deg); opacity: 0; }
+        }
+        .animate-fall {
+            animation: fallDitch 1.5s forwards;
+        }
+
+        @keyframes bearAttack {
+            0% { transform: translateX(100px) scale(0.5); opacity: 0; }
+            50% { transform: translateX(0px) scale(1.5); opacity: 1; }
+            100% { transform: translateX(0px) scale(2); opacity: 1; }
+        }
+        .animate-bear {
+            animation: bearAttack 1.5s forwards;
+            display: block !important;
+        }
+
+        @keyframes roomTransition {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .animate-room {
+            animation: roomTransition 0.5s ease-out forwards;
+        }
+
+        /* Mencegah seleksi teks saat bermain */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center bg-green-200 no-select text-gray-800">
+
+    <div id="game-container" class="relative w-full h-full max-w-5xl md:h-[90vh] md:rounded-3xl shadow-2xl bg-white overflow-hidden flex flex-col">
+        
+        <!-- Header: Timer, Skor, Fullscreen, BGM -->
+        <div class="flex justify-between items-center p-4 bg-emerald-500 text-white z-10 rounded-b-2xl shadow-md">
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <div class="bg-emerald-600 px-3 py-1 rounded-full border-2 border-emerald-300 font-bold text-lg sm:text-xl flex items-center">
+                    ⏱️ <span id="timerDisplay" class="ml-2 font-mono">05:00</span>
+                </div>
+                <div class="bg-emerald-600 px-3 py-1 rounded-full border-2 border-emerald-300 font-bold text-lg sm:text-xl">
+                    Ruang: <span id="roomDisplay">1</span>
+                </div>
+            </div>
+            <div class="flex space-x-2">
+                <button id="bgmBtn" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 p-2 rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-transform hover:scale-110">
+                    🔇
+                </button>
+                <button id="fsBtn" class="bg-blue-400 hover:bg-blue-500 text-white p-2 rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-transform hover:scale-110">
+                    ⛶
+                </button>
+            </div>
+        </div>
+
+        <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-green-300 to-emerald-600 z-20">
+            <h1 class="text-4xl sm:text-6xl text-white mb-4 text-center drop-shadow-lg p-4">🏃‍♂️ Labirin<br>Matematika!</h1>
+            <p class="text-white text-lg sm:text-xl mb-8 text-center px-6 max-w-md bg-black/20 p-4 rounded-xl">
+                Bantu karakter keluar dari labirin! Jawab penjumlahan (1-10) dengan benar. Hati-hati ada parit dan beruang!
+            </p>
+            <button onclick="startGame()" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-extrabold text-2xl py-4 px-10 rounded-full shadow-[0_8px_0_#b45309] active:shadow-[0_0px_0_#b45309] active:translate-y-2 transition-all">
+                ▶ MULAI BERMAIN
+            </button>
+        </div>
+
+        <div id="playScreen" class="flex-1 flex flex-col relative hidden bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjYjdlNGM3Ii8+PGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iIzkyY2E5ZSIvPjwvc3ZnPg==')]">
+            
+            <!-- Area Tengah: Karakter & Soal -->
+            <div class="flex-1 flex flex-col items-center justify-center p-4">
+                
+                <!-- Animasi Beruang (Tersembunyi) -->
+                <div id="bearTrap" class="absolute hidden text-8xl z-30">🐻</div>
+
+                <!-- Soal Matematika -->
+                <div class="bg-white border-8 border-yellow-400 rounded-3xl p-6 sm:p-10 shadow-2xl mb-8 text-center animate-room" id="questionBox">
+                    <p class="text-gray-500 font-bold mb-2 text-sm sm:text-base">PILIH PINTU YANG BENAR!</p>
+                    <div class="math-font text-6xl sm:text-8xl text-blue-600 flex items-center justify-center space-x-4">
+                        <span id="num1">?</span>
+                        <span class="text-pink-500">+</span>
+                        <span id="num2">?</span>
+                    </div>
+                </div>
+
+                <!-- Karakter -->
+                <div id="character" class="text-7xl sm:text-8xl animate-walk z-20 transition-all duration-500">
+                    🧒
+                </div>
+            </div>
+
+            <div class="bg-emerald-700/80 p-4 sm:p-6 rounded-t-3xl border-t-8 border-emerald-800">
+                <div id="doorsContainer" class="grid grid-cols-3 gap-3 sm:gap-6 h-32 sm:h-48 max-w-3xl mx-auto">
+                    <!-- Pintu di-generate via JS -->
+                </div>
+            </div>
+        </div>
+
+        <div id="gameOverScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-40 hidden backdrop-blur-sm text-center px-4">
+            <div id="gameOverIcon" class="text-8xl mb-4">😭</div>
+            <h1 id="gameOverTitle" class="text-5xl sm:text-6xl text-white font-black mb-2 text-yellow-400 drop-shadow-md math-font">YAAH!</h1>
+            <p id="gameOverMsg" class="text-white text-xl sm:text-2xl mb-8 font-bold">Kamu jatuh ke parit!</p>
+            <p class="text-emerald-300 text-lg mb-8">Ruangan yang dicapai: <span id="finalScore" class="font-bold text-2xl">0</span></p>
+            
+            <button onclick="resetGame()" class="bg-blue-500 hover:bg-blue-600 text-white font-extrabold text-2xl py-4 px-10 rounded-full shadow-[0_8px_0_#1e3a8a] active:shadow-[0_0px_0_#1e3a8a] active:translate-y-2 transition-all">
+                🔄 MAIN LAGI
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // State Permainan
+        let timer = 300; // 5 Menit
+        let timerInterval;
+        let currentRoom = 1;
+        let correctAnswer = 0;
+        let isPlaying = false;
+        let audioContext;
+        let bgmOscillator;
+        let isBgmPlaying = false;
+
+        // Elemen DOM
+        const elTimer = document.getElementById('timerDisplay');
+        const elRoom = document.getElementById('roomDisplay');
+        const elNum1 = document.getElementById('num1');
+        const elNum2 = document.getElementById('num2');
+        const elDoorsContainer = document.getElementById('doorsContainer');
+        const elCharacter = document.getElementById('character');
+        const elBear = document.getElementById('bearTrap');
+        
+        const screenStart = document.getElementById('startScreen');
+        const screenPlay = document.getElementById('playScreen');
+        const screenGameOver = document.getElementById('gameOverScreen');
+        const questionBox = document.getElementById('questionBox');
+
+        function startGame() {
+            screenStart.classList.add('hidden');
+            screenPlay.classList.remove('hidden');
+            screenPlay.classList.add('flex');
+            
+            resetGameState();
+            generateRoom();
+            
+            isPlaying = true;
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Inisialisasi Audio jika belum
+            if(!audioContext) {
+                initAudio();
+                toggleBGM(); // Autoplay BGM saat mulai
+            }
+        }
+
+        function resetGameState() {
+            timer = 300;
+            currentRoom = 1;
+            updateUI();
+            elCharacter.className = "text-7xl sm:text-8xl animate-walk z-20 transition-all duration-500";
+            elBear.classList.add('hidden');
+            elBear.classList.remove('animate-bear');
+        }
+
+        function generateRoom() {
+            // Animasi transisi ruangan
+            questionBox.classList.remove('animate-room');
+            void questionBox.offsetWidth; // Trigger reflow
+            questionBox.classList.add('animate-room');
+            elCharacter.className = "text-7xl sm:text-8xl animate-walk z-20 transition-all duration-500";
+
+            // Generate Angka (1-5 agar hasil maksimal 10)
+            let a = Math.floor(Math.random() * 5) + 1;
+            let b = Math.floor(Math.random() * 5) + 1;
+            correctAnswer = a + b;
+
+            elNum1.innerText = a;
+            elNum2.innerText = b;
+
+            // Generate Jawaban Salah yang masuk akal
+            let wrong1 = correctAnswer + (Math.floor(Math.random() * 3) + 1);
+            let wrong2 = correctAnswer - (Math.floor(Math.random() * 2) + 1);
+            if (wrong2 <= 0) wrong2 = correctAnswer + 3; // Hindari minus/nol
+
+            // Tentukan Perangkap (1 Parit, 1 Beruang)
+            let doorsData = [
+                { value: correctAnswer, isCorrect: true, trap: 'none' },
+                { value: wrong1, isCorrect: false, trap: 'ditch' },
+                { value: wrong2, isCorrect: false, trap: 'bear' }
+            ];
+
+            // Acak urutan pintu
+            doorsData = doorsData.sort(() => Math.random() - 0.5);
+
+            // Render Pintu
+            elDoorsContainer.innerHTML = '';
+            doorsData.forEach((door, index) => {
+                const btn = document.createElement('button');
+                btn.className = "door-btn relative bg-orange-800 hover:bg-orange-700 rounded-t-full border-b-8 border-orange-900 shadow-xl flex flex-col items-center justify-center overflow-hidden h-full group";
+                
+                // Desain Kayu Pintu
+                btn.innerHTML = `
+                    <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIGZpbGw9IiNjMjQxMGMiIGZpbGwtb3BhY2l0eT0iMC4yIi8+PHBhdGggZD0iTTAgMEg4VjhIMHoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk1MzMyOCIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9zdmc+')] opacity-30"></div>
+                    <div class="bg-yellow-100 text-orange-900 math-font text-4xl sm:text-5xl w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center z-10 border-4 border-yellow-400 group-hover:scale-110 transition-transform shadow-md">
+                        ${door.value}
+                    </div>
+                    <div class="absolute right-4 top-1/2 w-3 h-3 sm:w-4 sm:h-4 bg-yellow-400 rounded-full shadow-inner"></div>
+                `;
+                
+                btn.onclick = () => checkAnswer(door);
+                elDoorsContainer.appendChild(btn);
+            });
+
+            updateUI();
+        }
+
+        function checkAnswer(door) {
+            if (!isPlaying) return;
+            isPlaying = false; // Kunci input sementara animasi berjalan
+
+            if (door.isCorrect) {
+                // Benar
+                playSound(600, 'sine', 0.1);
+                playSound(800, 'sine', 0.15, 0.1);
+                
+                elCharacter.style.transform = "scale(1.2) translateY(-20px)";
+                setTimeout(() => {
+                    currentRoom++;
+                    isPlaying = true;
+                    generateRoom();
+                }, 600);
+            } else {
+                // Salah
+                clearInterval(timerInterval);
+                playSound(200, 'sawtooth', 0.5);
+                
+                if (door.trap === 'ditch') {
+                    // Animasi Jatuh ke parit
+                    elCharacter.className = "text-7xl sm:text-8xl animate-fall z-20";
+                    setTimeout(() => showGameOver('ditch'), 1500);
+                } else if (door.trap === 'bear') {
+                    // Animasi Beruang
+                    elCharacter.classList.remove('animate-walk');
+                    elBear.classList.add('animate-bear');
+                    setTimeout(() => {
+                        elCharacter.style.opacity = 0; // Karakter hilang ditangkap
+                        showGameOver('bear');
+                    }, 1500);
+                }
+            }
+        }
+
+        function updateTimer() {
+            if (timer <= 0) {
+                clearInterval(timerInterval);
+                showGameOver('time');
+                return;
+            }
+            timer--;
+            updateUI();
+        }
+
+        function updateUI() {
+            let m = Math.floor(timer / 60).toString().padStart(2, '0');
+            let s = (timer % 60).toString().padStart(2, '0');
+            elTimer.innerText = `${m}:${s}`;
+            
+            if(timer < 30) elTimer.classList.add('text-red-300', 'animate-pulse');
+            else elTimer.classList.remove('text-red-300', 'animate-pulse');
+
+            elRoom.innerText = currentRoom;
+        }
+
+        function showGameOver(reason) {
+            screenPlay.classList.add('hidden');
+            screenPlay.classList.remove('flex');
+            screenGameOver.classList.remove('hidden');
+            screenGameOver.classList.add('flex');
+            
+            document.getElementById('finalScore').innerText = currentRoom;
+            
+            const title = document.getElementById('gameOverTitle');
+            const msg = document.getElementById('gameOverMsg');
+            const icon = document.getElementById('gameOverIcon');
+
+            if (reason === 'ditch') {
+                title.innerText = "YAAH!";
+                msg.innerText = "Kamu terperosok ke dalam parit!";
+                icon.innerText = "🕳️";
+            } else if (reason === 'bear') {
+                title.innerText = "AWASS!";
+                msg.innerText = "Kamu ditangkap oleh Beruang Hutan!";
+                icon.innerText = "🐻";
+            } else {
+                title.innerText = "WAKTU HABIS!";
+                msg.innerText = "Hutan labirin keburu gelap!";
+                icon.innerText = "🌙";
+            }
+        }
+
+        function resetGame() {
+            screenGameOver.classList.add('hidden');
+            screenGameOver.classList.remove('flex');
+            startGame();
+        }
+
+        document.getElementById('fsBtn').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // Simple Web Audio Synth (Tanpa Library Eksternal agar aman)
+        function initAudio() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playSound(freq, type, duration, delay = 0) {
+            if(!audioContext || !isBgmPlaying) return;
+            setTimeout(() => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+                gain.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                osc.start();
+                osc.stop(audioContext.currentTime + duration);
+            }, delay * 1000);
+        }
+
+        const bgmBtn = document.getElementById('bgmBtn');
+        bgmBtn.addEventListener('click', toggleBGM);
+
+        function toggleBGM() {
+            if(!audioContext) initAudio();
+            
+            if (isBgmPlaying) {
+                isBgmPlaying = false;
+                bgmBtn.innerText = '🔇';
+                bgmBtn.classList.replace('bg-green-400', 'bg-yellow-400');
+            } else {
+                isBgmPlaying = true;
+                bgmBtn.innerText = '🔊';
+                bgmBtn.classList.replace('bg-yellow-400', 'bg-green-400');
+                if(audioContext.state === 'suspended') audioContext.resume();
+            }
+        }
+    </script>
+</body>
+</html>
